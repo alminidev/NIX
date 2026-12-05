@@ -4,6 +4,7 @@ import {
   getOrderDateRange,
   parseOrderIdSearch,
 } from "@/lib/admin-order-filters";
+import { deletedProductLabel } from "@/lib/delete-product";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import type {
@@ -95,6 +96,7 @@ export async function getAdminOrder(
             select: {
               name: true,
               sku: true,
+              capacity: true,
               images: {
                 orderBy: { sortOrder: "asc" },
                 select: { url: true, isPrimary: true },
@@ -109,18 +111,21 @@ export async function getAdminOrder(
   if (!order) return null;
 
   const items = order.items.map((item) => {
-    const primary =
-      item.product.images.find((image) => image.isPrimary) ??
-      item.product.images[0];
+    const primary = item.product
+      ? (item.product.images.find((image) => image.isPrimary) ??
+        item.product.images[0])
+      : undefined;
     const unitPrice = Number(item.unitPrice);
 
     return {
       id: item.id,
       productId: item.productId,
-      name: item.product.name,
-      sku: item.product.sku,
+      name: item.product?.name ?? deletedProductLabel,
+      sku: item.product?.sku ?? "",
+      capacity: item.product?.capacity ?? "",
       image: primary?.url ?? "",
       quantity: item.quantity,
+      voltage: item.voltage,
       unitPrice,
       // Centavos inteiros para não acumular erro de ponto flutuante.
       lineTotal: Math.round(unitPrice * 100 * item.quantity) / 100,
