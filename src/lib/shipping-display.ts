@@ -112,24 +112,6 @@ function byPrice(a: IShippingOption, b: IShippingOption) {
   );
 }
 
-/**
- * Opção de preço intermediário: a mais próxima do centro entre a mais barata
- * e a mais cara. Empate fica com a de menor preço.
- */
-function closestToRangeCenter(
-  candidates: IShippingOption[],
-  cheapestPrice: number,
-  highestPrice: number,
-) {
-  const target = cents(cheapestPrice) + cents(highestPrice);
-
-  return [...candidates].sort((a, b) => {
-    const distanceA = Math.abs(cents(a.price) * 2 - target);
-    const distanceB = Math.abs(cents(b.price) * 2 - target);
-    return distanceA - distanceB || byPrice(a, b);
-  })[0];
-}
-
 function choice(
   source: IShippingOption,
   deliveryDays: number,
@@ -144,65 +126,37 @@ function choice(
 }
 
 /**
- * Uma cotação por prazo: a mais cara. Empate de preço fica com o menor
- * serviceId. A ordem dos prazos não importa; quem chama ordena de novo.
- */
-function onePricePerDeadline(options: IShippingOption[]) {
-  const byDeadline = new Map<number, IShippingOption>();
-
-  for (const option of options) {
-    const current = byDeadline.get(option.deliveryDays);
-    const samePrice =
-      current !== undefined && cents(option.price) === cents(current.price);
-    if (
-      !current ||
-      cents(option.price) > cents(current.price) ||
-      (samePrice && option.serviceId < current.serviceId)
-    ) {
-      byDeadline.set(option.deliveryDays, option);
-    }
-  }
-
-  return [...byDeadline.values()];
-}
-
-/**
  * Opções que a pessoa escolhe no checkout.
  *
- * Antes de escolher, cada prazo fica com uma só cotação: a mais cara
- * (empate de preço fica com o menor serviceId). Em seguida vale a regra
- * de sempre: a intermediária mais próxima do centro de preço, rotulada
- * com o maior prazo, e a mais cara, rotulada com o menor prazo. No máximo
- * duas entregas. A cotação só define valor e prazo — o nome da
- * transportadora não aparece.
+ * Ficam o frete mais barato e o segundo mais barato, cada um com o preço
+ * e o prazo da própria cotação. Empate de preço fica com o menor prazo e,
+ * se ainda empatar, com o menor serviceId. No máximo duas entregas. A
+ * cotação só define valor e prazo — o nome da transportadora não aparece.
  *
- * Se todas as cotações tiverem o mesmo prazo, só a mais cara aparece. Com
- * uma única cotação, só ela aparece. Com duas, a mais barata faz o papel
- * da intermediária. A retirada no local não entra aqui: ela é acrescentada
- * depois, no fim.
+ * O rótulo da opção é o prazo. Se as duas tiverem o mesmo número de dias,
+ * o primeiro (o mais barato) ganha um dia a mais, para as duas linhas
+ * não ficarem iguais. Com uma única cotação, só ela aparece. A retirada
+ * no local não entra aqui: ela é acrescentada depois, no fim.
  */
 export function presentShippingChoices(
   options: IShippingOption[],
 ): IShippingOption[] {
-  const distinct = onePricePerDeadline(options);
-  if (distinct.length === 0) return [];
+  if (options.length === 0) return [];
 
-  const sorted = [...distinct].sort(byPrice);
-  const cheapestPrice = sorted[0].price;
-  const highestPrice = sorted[sorted.length - 1].price;
-  const maxDays = Math.max(...sorted.map((option) => option.deliveryDays));
-  const minDays = Math.min(...sorted.map((option) => option.deliveryDays));
-  const between = sorted.filter(
-    (option) => option.price > cheapestPrice && option.price < highestPrice,
-  );
-  const standardSource =
-    between.length > 0
-      ? closestToRangeCenter(between, cheapestPrice, highestPrice)
-      : sorted[0];
-  const standard = choice(standardSource, maxDays);
+  const sorted = [...options].sort(byPrice);
+  const cheapest = sorted[0];
+  if (sorted.length === 1) {
+    return [choice(cheapest, cheapest.deliveryDays)];
+  }
 
-  if (standard.price === highestPrice) return [standard];
+  const second = sorted[1];
+  const cheapestDays =
+    cheapest.deliveryDays === second.deliveryDays
+      ? cheapest.deliveryDays + 1
+      : cheapest.deliveryDays;
 
-  const express = choice(sorted[sorted.length - 1], minDays);
-  return [standard, express];
+  return [
+    choice(cheapest, cheapestDays),
+    choice(second, second.deliveryDays),
+  ];
 }

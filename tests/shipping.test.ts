@@ -145,7 +145,7 @@ describe("calculateShipping", () => {
     }
   });
 
-  it("quotes the mid-price option by default and adds it to the total", async () => {
+  it("quotes the cheapest option by default and adds it to the total", async () => {
     const fetchMock = mock.method(
       globalThis,
       "fetch",
@@ -226,7 +226,7 @@ describe("calculateShipping", () => {
     assert.equal(result.options.length, 2);
   });
 
-  it("falls back to the mid-price option when the chosen service disappeared", async () => {
+  it("falls back to the cheapest option when the chosen service disappeared", async () => {
     mock.method(globalThis, "fetch", async () => jsonResponse([quote()]));
 
     const result = await calculateShipping({ ...request, serviceId: 99 });
@@ -236,7 +236,7 @@ describe("calculateShipping", () => {
     assert.equal(result.price, 42.5);
   });
 
-  it("charges the mid-price or the expensive quote and stores the promised lead time", async () => {
+  it("charges the cheapest or the second cheapest quote and stores that quote's lead time", async () => {
     mock.method(globalThis, "fetch", async () =>
       jsonResponse([
         quote({
@@ -272,8 +272,8 @@ describe("calculateShipping", () => {
 
     const standard = await calculateShipping(request);
 
-    assert.equal(standard.serviceId, 3);
-    assert.equal(standard.price, 142.36);
+    assert.equal(standard.serviceId, 1);
+    assert.equal(standard.price, 106.13);
     assert.equal(standard.deliveryDays, 11);
     assert.equal(standard.company, null);
     assert.equal(JSON.stringify(standard).includes("Correios"), false);
@@ -281,21 +281,21 @@ describe("calculateShipping", () => {
     assert.deepEqual(
       standard.options.map((choice) => [choice.serviceId, choice.price, choice.deliveryDays]),
       [
-        [3, 142.36, 11],
-        [4, 184.33, 4],
+        [1, 106.13, 11],
+        [2, 116.26, 4],
       ],
     );
 
-    const express = await calculateShipping({ ...request, serviceId: 4 });
+    const express = await calculateShipping({ ...request, serviceId: 2 });
 
-    assert.equal(express.price, 184.33);
+    assert.equal(express.price, 116.26);
     assert.equal(express.deliveryDays, 4);
 
-    const hiddenCheapest = await calculateShipping({ ...request, serviceId: 1 });
+    const hiddenExpensive = await calculateShipping({ ...request, serviceId: 4 });
 
-    assert.equal(hiddenCheapest.serviceId, 3);
-    assert.equal(hiddenCheapest.price, 142.36);
-    assert.equal(hiddenCheapest.deliveryDays, 11);
+    assert.equal(hiddenExpensive.serviceId, 1);
+    assert.equal(hiddenExpensive.price, 106.13);
+    assert.equal(hiddenExpensive.deliveryDays, 11);
   });
 
   it("returns a friendly error when every option failed", async () => {
@@ -431,7 +431,7 @@ describe("calculateShipping", () => {
     );
   });
 
-  it("shows one delivery, the most expensive, when every quote shares a deadline", async () => {
+  it("shows the two cheapest deliveries when every quote shares a deadline", async () => {
     mock.method(globalThis, "fetch", async () =>
       jsonResponse([
         quote({
@@ -469,7 +469,8 @@ describe("calculateShipping", () => {
         choice.name,
       ]),
       [
-        [2, 80, 5, "", ""],
+        [1, 40, 6, "", ""],
+        [3, 55, 5, "", ""],
         [localPickupServiceId, 0, 0, "", "Retirada no local"],
       ],
     );
@@ -536,13 +537,13 @@ describe("calculateShipping", () => {
     const cart = await calculateShipping({ ...request, serviceId: 1 });
 
     assert.equal(cart.status, "quoted");
-    assert.equal(cart.serviceId, 2);
-    assert.equal(cart.price, 70);
+    assert.equal(cart.serviceId, 1);
+    assert.equal(cart.price, 40);
 
     const rejected = await quoteOrderShipping({
       postalCode: request.postalCode,
       lines: [orderLine],
-      serviceId: 1,
+      serviceId: 3,
     });
 
     assert.equal(rejected.status, "error");
@@ -694,7 +695,7 @@ function option(
 }
 
 describe("presentShippingChoices", () => {
-  it("keeps the longer lead time on the mid-price option and the shorter on the expensive one", () => {
+  it("keeps the cheapest and the second cheapest with each quote's own lead time", () => {
     const choices = presentShippingChoices([
       option(1, 106.13, 11, "PAC"),
       option(2, 116.26, 4, ".Com"),
@@ -712,15 +713,15 @@ describe("presentShippingChoices", () => {
       })),
       [
         {
-          serviceId: 3,
-          price: 142.36,
+          serviceId: 1,
+          price: 106.13,
           deliveryDays: 11,
           company: "",
           name: "",
         },
         {
-          serviceId: 4,
-          price: 184.33,
+          serviceId: 2,
+          price: 116.26,
           deliveryDays: 4,
           company: "",
           name: "",
@@ -729,7 +730,7 @@ describe("presentShippingChoices", () => {
     );
   });
 
-  it("uses the cheaper quote as the standard option when only two prices exist", () => {
+  it("keeps both quotes when only two prices exist", () => {
     const choices = presentShippingChoices([
       option(2, 60, 3, "SEDEX"),
       option(1, 42.5, 9, "PAC"),
@@ -744,7 +745,7 @@ describe("presentShippingChoices", () => {
     );
   });
 
-  it("returns only the most expensive quote when every deadline matches", () => {
+  it("adds one day to the cheapest quote when both deadlines match", () => {
     const choices = presentShippingChoices([
       option(1, 40, 5, "PAC"),
       option(2, 80, 5, "SEDEX"),
@@ -753,57 +754,38 @@ describe("presentShippingChoices", () => {
 
     assert.deepEqual(
       choices.map((choice) => [choice.serviceId, choice.price, choice.deliveryDays]),
-      [[2, 80, 5]],
+      [
+        [1, 40, 6],
+        [3, 60, 5],
+      ],
     );
   });
 
-  it("returns the only quote when there is a single price", () => {
+  it("keeps both quotes when the price ties and uses the shorter deadline first", () => {
     const choices = presentShippingChoices([
       option(1, 40, 5, "PAC"),
       option(2, 40, 2, "SEDEX"),
     ]);
 
+    assert.deepEqual(
+      choices.map((choice) => [choice.serviceId, choice.price, choice.deliveryDays]),
+      [
+        [2, 40, 2],
+        [1, 40, 5],
+      ],
+    );
+  });
+
+  it("returns the only quote when there is a single option", () => {
+    const choices = presentShippingChoices([option(1, 40, 5, "PAC")]);
+
     assert.equal(choices.length, 1);
-    assert.equal(choices[0].serviceId, 2);
+    assert.equal(choices[0].serviceId, 1);
     assert.equal(choices[0].price, 40);
     assert.equal(choices[0].deliveryDays, 5);
   });
 
-  it("ignores the cheapest price when a middle one exists", () => {
-    const choices = presentShippingChoices([
-      option(1, 40, 4, "PAC"),
-      option(2, 50, 8, ".Package"),
-      option(3, 80, 7, "SEDEX"),
-    ]);
-
-    assert.deepEqual(
-      choices.map((choice) => [choice.serviceId, choice.price, choice.deliveryDays]),
-      [
-        [2, 50, 8],
-        [3, 80, 4],
-      ],
-    );
-  });
-
-  it("keeps one delivery per deadline, the most expensive, then the mid-price and the expensive", () => {
-    const choices = presentShippingChoices([
-      option(1, 40, 12, "PAC"),
-      option(2, 70, 6, ".Com"),
-      option(3, 100, 4, ".Package"),
-      option(4, 160, 2, "SEDEX"),
-    ]);
-
-    assert.deepEqual(
-      choices.map((choice) => [choice.serviceId, choice.price, choice.deliveryDays]),
-      [
-        [3, 100, 12],
-        [4, 160, 2],
-      ],
-    );
-    assert.equal(new Set(choices.map((choice) => choice.deliveryDays)).size, choices.length);
-  });
-
-  it("drops the cheaper quote that shares a deadline with a costlier one", () => {
+  it("keeps the two cheapest quotes even when a cheaper deadline is shared", () => {
     const choices = presentShippingChoices([
       option(1, 10, 9, "PAC"),
       option(2, 50, 5, ".Com"),
@@ -814,8 +796,8 @@ describe("presentShippingChoices", () => {
     assert.deepEqual(
       choices.map((choice) => [choice.serviceId, choice.price, choice.deliveryDays]),
       [
-        [3, 60, 9],
-        [4, 100, 2],
+        [1, 10, 9],
+        [2, 50, 5],
       ],
     );
   });
@@ -835,8 +817,8 @@ describe("presentShippingChoices", () => {
       choices.map((choice) => [choice.serviceId, choice.price, choice.deliveryDays]);
 
     assert.deepEqual(shown(forward), [
-      [3, 50, 4],
-      [9, 90, 2],
+      [3, 50, 5],
+      [8, 50, 4],
     ]);
     assert.deepEqual(shown(reversed), shown(forward));
 
@@ -845,15 +827,16 @@ describe("presentShippingChoices", () => {
       option(3, 50, 4, "SEDEX"),
     ]);
 
-    assert.equal(tied.length, 1);
-    assert.equal(tied[0].serviceId, 3);
-    assert.equal(tied[0].price, 50);
-    assert.equal(tied[0].deliveryDays, 4);
+    assert.deepEqual(
+      tied.map((choice) => [choice.serviceId, choice.price, choice.deliveryDays]),
+      [
+        [3, 50, 5],
+        [8, 50, 4],
+      ],
+    );
   });
 
-  it("labels the expensive option with the shortest deadline even when that quote is the slowest", () => {
-    // A cotação da mais cara leva 12 dias. O rótulo continua sendo o menor
-    // prazo, e a intermediária fica com o maior prazo.
+  it("keeps each chosen quote's own deadline", () => {
     const choices = presentShippingChoices([
       option(1, 40, 3, "PAC"),
       option(2, 70, 5, ".Package"),
@@ -863,8 +846,8 @@ describe("presentShippingChoices", () => {
     assert.deepEqual(
       choices.map((choice) => [choice.serviceId, choice.price, choice.deliveryDays]),
       [
-        [2, 70, 12],
-        [3, 120, 3],
+        [1, 40, 3],
+        [2, 70, 5],
       ],
     );
   });
@@ -1121,7 +1104,7 @@ describe("Central do Frete", () => {
     assert.deepEqual(JSON.parse(String(init.body)).cargo_types, [3, 8]);
   });
 
-  it("keeps the mid-price and the expensive quote, then local pickup", async () => {
+  it("keeps the cheapest and the second cheapest quote, then local pickup", async () => {
     mock.method(globalThis, "fetch", async () =>
       jsonResponse(
         centralQuote([
@@ -1134,16 +1117,16 @@ describe("Central do Frete", () => {
     );
 
     const quoted = offerLocalPickup(await calculateShipping(request));
-    const standard = centralDoFreteServiceId("Correios", ".Package", "");
-    const express = centralDoFreteServiceId("Correios", "SEDEX", "");
+    const cheapest = centralDoFreteServiceId("Correios", "PAC", "");
+    const second = centralDoFreteServiceId("Jadlog", "", "");
 
-    assert.notEqual(standard, 3);
-    assert.notEqual(express, 4);
+    assert.notEqual(cheapest, 1);
+    assert.notEqual(second, 2);
     assert.deepEqual(
       quoted.options.map((choice) => [choice.serviceId, choice.price, choice.deliveryDays, choice.name]),
       [
-        [standard, 142.36, 11, ""],
-        [express, 184.33, 4, ""],
+        [cheapest, 106.13, 11, ""],
+        [second, 116.26, 4, ""],
         [localPickupServiceId, 0, 0, "Retirada no local"],
       ],
     );
@@ -1183,7 +1166,7 @@ describe("Central do Frete", () => {
 
     assert.equal(delivered.status, "quoted");
     assert.equal(delivered.price, 184.33);
-    assert.equal(delivered.deliveryDays, 5);
+    assert.equal(delivered.deliveryDays, 7);
     assert.equal(delivered.serviceId, sedex);
     assert.notEqual(delivered.serviceId, 47);
     assert.equal(fetchMock.mock.callCount(), 1);
@@ -1355,7 +1338,7 @@ describe("Central do Frete", () => {
     assert.equal(fallback.deliveryDays, 6);
   });
 
-  it("shows the most expensive delivery and local pickup when every deadline matches", async () => {
+  it("shows the two cheapest deliveries and local pickup when every deadline matches", async () => {
     mock.method(globalThis, "fetch", async () =>
       jsonResponse(
         centralQuote([
@@ -1388,7 +1371,8 @@ describe("Central do Frete", () => {
     );
 
     const quoted = offerLocalPickup(await calculateShipping(request));
-    const sedex = centralDoFreteServiceId("Jadlog", "SEDEX", "");
+    const pac = centralDoFreteServiceId("Correios", "PAC", "");
+    const pack = centralDoFreteServiceId("Azul", ".Package", "");
 
     assert.deepEqual(
       quoted.options.map((choice) => [
@@ -1399,7 +1383,8 @@ describe("Central do Frete", () => {
         choice.name,
       ]),
       [
-        [sedex, 80, 5, "", ""],
+        [pac, 40, 6, "", ""],
+        [pack, 55, 5, "", ""],
         [localPickupServiceId, 0, 0, "", "Retirada no local"],
       ],
     );
@@ -1576,20 +1561,25 @@ describe("Central do Frete", () => {
       ),
     );
 
+    const sedex = centralDoFreteServiceId("Correios", "SEDEX", "Aéreo");
     const cart = await calculateShipping({ ...request, serviceId: pac });
 
     assert.equal(cart.status, "quoted");
-    assert.equal(cart.serviceId, jadlog);
-    assert.equal(cart.price, 70);
+    assert.equal(cart.serviceId, pac);
+    assert.equal(cart.price, 40);
     assert.equal(
-      cart.options.some((option) => option.serviceId === pac),
+      cart.options.some((option) => option.serviceId === jadlog),
+      true,
+    );
+    assert.equal(
+      cart.options.some((option) => option.serviceId === sedex),
       false,
     );
 
     const rejected = await quoteOrderShipping({
       postalCode: request.postalCode,
       lines: [orderLine],
-      serviceId: pac,
+      serviceId: sedex,
     });
 
     assert.equal(rejected.status, "error");
