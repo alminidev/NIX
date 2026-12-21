@@ -21,7 +21,7 @@ export interface IShippingRequest {
   /**
    * Opção escolhida no carrinho, entre as entregas já filtradas. Se ela
    * ainda existir na cotação nova, ela é a usada. Sem `strictService`, um
-   * id que sumiu cai na intermediária. Com `strictService` (o checkout),
+   * id que sumiu cai na mais barata. Com `strictService` (o checkout),
    * um id fora das opções filtradas devolve erro e o pedido não é criado.
    * O preço nunca vem do navegador. A retirada no local não passa por aqui.
    */

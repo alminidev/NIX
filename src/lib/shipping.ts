@@ -19,9 +19,9 @@ export { shippingMessages, shippingTimeoutMs } from "@/lib/shipping-shared";
  * Cota o frete no provedor ativo (Melhor Envio ou Central do Frete).
  * Sem registro de configuração, usa o Melhor Envio. Só calcula: a etiqueta
  * não é comprada e a entrega é feita por fora. Nunca lança e nunca devolve
- * o token. A pessoa vê no máximo duas entregas, com prazos diferentes: a de
- * preço intermediário (maior prazo) e a mais cara (menor prazo). Cada prazo
- * entra uma vez, pela cotação mais cara.
+ * o token. A pessoa vê no máximo duas entregas: a mais barata e a segunda
+ * mais barata, cada uma com o prazo da própria cotação. Se os dois prazos
+ * forem iguais, o da mais barata sobe um dia.
  */
 export async function calculateShipping(
   request: IShippingRequest,
@@ -54,7 +54,7 @@ export async function calculateShipping(
 
   const picked = options.find((option) => option.serviceId === request.serviceId);
 
-  // O carrinho cai na intermediária. O checkout (strictService) recusa.
+  // O carrinho cai na mais barata. O checkout (strictService) recusa.
   if (!picked && request.strictService) {
     return errorQuote(shippingMessages.optionsChanged);
   }

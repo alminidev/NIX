@@ -93,15 +93,16 @@ export interface IShippingQuote {
   deliveryDays: number | null;
   /** Mensagem amigável quando status é "error" */
   message: string | null;
-  /** Opção escolhida (a intermediária, ou a que a pessoa selecionou) */
+  /** Opção escolhida (a mais barata, ou a que a pessoa selecionou) */
   serviceId: number | null;
   company: string | null;
   serviceName: string | null;
   /**
-   * Opções do carrinho. No máximo duas entregas, com prazos diferentes: a de
-   * preço intermediário (maior prazo) e, se houver, a mais cara (menor prazo).
-   * A retirada no local entra em seguida, sempre de graça. company e name
-   * das entregas ficam vazios: o nome da transportadora não aparece.
+   * Opções do carrinho. No máximo duas entregas: a mais barata e, se houver,
+   * a segunda mais barata. Se os dois prazos forem iguais, o da mais barata
+   * sobe um dia. A retirada no local entra em seguida, sempre de graça.
+   * company e name das entregas ficam vazios: o nome da transportadora não
+   * aparece.
    */
   options: IShippingOption[];
 }
