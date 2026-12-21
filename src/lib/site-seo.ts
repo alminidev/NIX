@@ -10,13 +10,12 @@ export function siteOrigin() {
 }
 
 export const siteSeo = {
-  title: "NIX 3D — Mobiliário Técnico e Dry Box para Impressão 3D",
+  title: "NIX 3D — Dry Box para Impressão 3D",
   description:
-    "Móveis técnicos e estufas Dry Box com controle térmico ativo (< 20% UR) para filamentos de impressora 3D e Bambu Lab AMS. Compre direto da fábrica em São Paulo.",
+    "Estufas Dry Box com controle térmico ativo (< 20% UR) para filamentos de impressora 3D e Bambu Lab AMS. Compre direto da fábrica em São Paulo.",
   keywords: [
     "dry box impressão 3d",
     "estufa para filamento",
-    "móvel técnico impressora 3d",
     "dry box bambu lab",
     "dry box station",
     "bancada impressora 3d",
@@ -25,11 +24,11 @@ export const siteSeo = {
     "nix 3d",
   ],
   ogDescription:
-    "Móveis técnicos e estufas Dry Box com controle térmico ativo (< 20% UR) para filamentos de impressora 3D. Elimine umidade e organize seu setup.",
+    "Estufas Dry Box com controle térmico ativo (< 20% UR) para filamentos de impressora 3D. Elimine umidade e organize seu setup.",
   twitterDescription:
-    "Móveis técnicos e estufas Dry Box com controle térmico ativo (< 20% UR) para filamentos de impressora 3D.",
+    "Estufas Dry Box com controle térmico ativo (< 20% UR) para filamentos de impressora 3D.",
   ogImage: "/images/hero-showroom-oficial.png",
-  ogImageAlt: "Linha oficial de móveis técnicos e estufas Dry Box NIX 3D",
+  ogImageAlt: "Linha oficial de estufas Dry Box NIX 3D",
   twitterHandle: "@nix3d_",
   themeColor: "#0b0e14",
   icon: "/images/nix-RS-MONO-ICO.ico",
@@ -45,7 +44,7 @@ export function organizationJsonLd(origin = siteOrigin()) {
         url: `${origin}/`,
         name: "NIX 3D",
         description:
-          "Móveis técnicos e estufas Dry Box com controle térmico ativo para filamentos e impressão 3D.",
+          "Estufas Dry Box com controle térmico ativo para filamentos e impressão 3D.",
         inLanguage: "pt-BR",
         publisher: { "@id": `${origin}/#organization` },
       },
@@ -63,7 +62,7 @@ export function organizationJsonLd(origin = siteOrigin()) {
         },
         image: `${origin}/images/hero-showroom-oficial.png`,
         description:
-          "Fabricação de móveis técnicos e estufas Dry Box com controle térmico ativo para armazenamento seguro de filamentos de impressão 3D e setups Bambu Lab.",
+          "Fabricação de estufas Dry Box com controle térmico ativo para armazenamento seguro de filamentos de impressão 3D e setups Bambu Lab.",
         telephone: "+5511941692023",
         email: "contato@nix3d.com.br",
         currenciesAccepted: "BRL",

@@ -1,7 +1,7 @@
 {
-  "name": "NIX 3D — Mobiliário Técnico e Dry Box",
+  "name": "NIX 3D — Dry Box",
   "short_name": "NIX 3D",
-  "description": "Móveis técnicos e estufas Dry Box com controle térmico ativo (< 20% UR) para filamentos de impressora 3D.",
+  "description": "Estufas Dry Box com controle térmico ativo (< 20% UR) para filamentos de impressora 3D.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

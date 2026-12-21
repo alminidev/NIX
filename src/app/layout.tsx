@@ -49,7 +49,7 @@ export const metadata: Metadata = {
     type: "website",
     locale: "pt_BR",
     url: `${origin}/`,
-    siteName: "NIX 3D — Mobiliário Técnico para Impressão 3D",
+    siteName: "NIX 3D — Dry Box para Impressão 3D",
     title: siteSeo.title,
     description: siteSeo.ogDescription,
     images: [

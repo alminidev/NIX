@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "NIX 3D — Mobiliário Técnico e Dry Box",
+    name: "NIX 3D — Dry Box",
     short_name: "NIX 3D",
     description: siteSeo.twitterDescription,
     start_url: "/",
